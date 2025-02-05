@@ -1,0 +1,53 @@
+version: '3'
+services:
+  vikunja:
+    image: vikunja/vikunja
+    environment:
+      VIKUNJA_SERVICE_PUBLICURL: ${VIKUNJA_URL}
+      VIKUNJA_DATABASE_HOST: db
+      VIKUNJA_DATABASE_PASSWORD: changeme
+      VIKUNJA_DATABASE_TYPE: mysql
+      VIKUNJA_DATABASE_USER: vikunja
+      VIKUNJA_DATABASE_DATABASE: vikunja
+      VIKUNJA_SERVICE_JWTSECRET: ${VIKUNJA_JWTSECRET}
+    ports:
+      - ${VIKUNJA_PORT}:3456
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: mariadb:10
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: supersecret
+      MYSQL_USER: vikunja
+      MYSQL_PASSWORD: changeme
+      MYSQL_DATABASE: vikunja
+    volumes:
+      - ./db:/var/lib/mysql
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u $$MYSQL_USER --password=$$MYSQL_PASSWORD"]
+      interval: 2s
+      start_period: 30s
+
+  allure_tests:
+    image: autotest_image
+    depends_on:
+      - db
+      - vikunja
+    user: "0:0"
+    ports:
+      - ${ALLURE_PORT}:12345
+    working_dir: /app
+    volumes:
+      - ./allure-results:/app/allure_dir
+      - ./autotests:/app
+    entrypoint: 
+      - /bin/bash
+      - -c
+      - |
+        pytest -m 'tasks' --alluredir allure_dir
+        allure serve -h 0.0.0.0 -p 12345 allure_dir

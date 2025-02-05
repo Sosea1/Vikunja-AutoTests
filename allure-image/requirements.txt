@@ -1,0 +1,7 @@
+allure-pytest
+pytest
+requests
+pytest-check
+faker
+pydantic
+pydantic-settings
