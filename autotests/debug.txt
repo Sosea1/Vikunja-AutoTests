@@ -1,1 +1,0 @@
-vikunja_url='http://192.168.3.13' allure_port='12345' test_user=TestUser(email='test_user@gmail.com', username='test_user', password='12345678') vikunja_jwtsecret=111 vikunja_port='3456'
