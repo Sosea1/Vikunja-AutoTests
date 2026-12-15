@@ -15,10 +15,31 @@ class TasksTestData:
             HTTPStatus.CREATED,
             r'!@#$%^&*()_+-=[]\\;;\':"{}|<>,.?/`~№',
         ),
-        pytest.param("    ", HTTPStatus.CREATED, "    "),
+        pytest.param(
+            "    ", HTTPStatus.BAD_REQUEST, None,
+            marks=pytest.mark.xfail(
+                reason="API принимает название из одних пробелов",
+                raises=pytest.fail.Exception,
+                strict=True,
+            ),
+        ),
         pytest.param("", HTTPStatus.BAD_REQUEST, None),
-        pytest.param("   test 1 !    ", HTTPStatus.CREATED, "   test 1 !    "),
-        pytest.param("x" * 400, HTTPStatus.CREATED, "x" * 400),
+        pytest.param(
+            "   test 1 !    ", HTTPStatus.CREATED, "test 1 !",
+            marks=pytest.mark.xfail(
+                reason="API сохраняет пробелы по краям названия",
+                raises=pytest.fail.Exception,
+                strict=True,
+            ),
+        ),
+        pytest.param(
+            "x" * 400, HTTPStatus.BAD_REQUEST, None,
+            marks=pytest.mark.xfail(
+                reason="API принимает название из 400 символов",
+                raises=pytest.fail.Exception,
+                strict=True,
+            ),
+        ),
         pytest.param(11, HTTPStatus.BAD_REQUEST, None),
     )
 
@@ -32,7 +53,14 @@ class TasksTestData:
         pytest.param("    ", HTTPStatus.CREATED, "    "),
         pytest.param("", HTTPStatus.CREATED, ""),
         pytest.param("   test 1 !    ", HTTPStatus.CREATED, "   test 1 !    "),
-        pytest.param(long_description, HTTPStatus.CREATED, long_description),
+        pytest.param(
+            long_description, HTTPStatus.BAD_REQUEST, None,
+            marks=pytest.mark.xfail(
+                reason="API принимает описание из миллиона символов",
+                raises=pytest.fail.Exception,
+                strict=True,
+            ),
+        ),
         pytest.param(11, HTTPStatus.BAD_REQUEST, None),
     )
 

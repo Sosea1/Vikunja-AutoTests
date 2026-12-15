@@ -22,6 +22,9 @@ class TestTasks:
         response = api.allure_steps.create_task(
             project.id, DefaultTask(), **{field: value}
         )
+        if response.status_code == 201 and http_code == 400:
+            pytest.fail("Задача создана, ожидался HTTP 400")
+
         assert response.status_code == http_code
         if http_code == HTTPStatus.BAD_REQUEST:
             assert not api.tasks(project)
@@ -31,10 +34,14 @@ class TestTasks:
             response = api.allure_steps.get_task(task_id=response.model.id)
             assert response.status_code == HTTPStatus.OK
             model = response.model
-            assert getattr(model, field) == expected
             assert model.project_id == project.id
             assert model.created is not None
             assert model.created_by is not None
+
+            actual = getattr(model, field)
+            if actual == value and value != expected:
+                pytest.fail(f"Сохранено {actual!r}, ожидалось {expected!r}")
+            assert actual == expected
 
     @allure.title("Создание задачи - проверка поля title — {param_id}")
     @pytest.mark.create
@@ -73,7 +80,7 @@ class TestTasks:
         self, api, project, description, http_code, expected_description
     ):
         if callable(description):
-            description = expected_description = description()
+            description = description()
         self._create_and_check(
             api, project, "description", description, http_code, expected_description
         )
