@@ -3,7 +3,7 @@ import os
 import pytest
 from dotenv import load_dotenv
 
-pytest_plugins = ("fixtures.api",)
+pytest_plugins = ("fixtures.api", "fixtures.pages")
 
 
 @pytest.fixture(scope="session")
