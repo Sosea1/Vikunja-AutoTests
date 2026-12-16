@@ -1,9 +1,12 @@
 services:
   vikunja:
     image: vikunja/vikunja:0.24.6
+    tmpfs:
+      - /tmp:uid=1000,gid=1000,mode=0700
     ports:
       - "127.0.0.1:3456:3456"
     environment:
       VIKUNJA_SERVICE_PUBLICURL: http://127.0.0.1:3456/
       VIKUNJA_DATABASE_TYPE: sqlite
+      VIKUNJA_FILES_BASEPATH: /tmp/files
       VIKUNJA_DATABASE_PATH: /tmp/qa.db

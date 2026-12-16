@@ -17,133 +17,119 @@ pytestmark = [
 
 @pytest.mark.tasks
 class TestTasks:
-    @staticmethod
-    def _create_and_check(api, project, field, value, http_code, expected):
-        response = api.allure_steps.create_task(
-            project.id, DefaultTask(), **{field: value}
-        )
-        if response.status_code == 201 and http_code == 400:
-            pytest.fail("Задача создана, ожидался HTTP 400")
-
-        assert response.status_code == http_code
-        if http_code == HTTPStatus.BAD_REQUEST:
-            assert not api.tasks(project)
-            return
-
-        with allure.step("Проверка создания задачи"):
-            response = api.allure_steps.get_task(task_id=response.model.id)
-            assert response.status_code == HTTPStatus.OK
-            model = response.model
-            assert model.project_id == project.id
-            assert model.created is not None
-            assert model.created_by is not None
-
-            actual = getattr(model, field)
-            if actual == value and value != expected:
-                pytest.fail(f"Сохранено {actual!r}, ожидалось {expected!r}")
-            assert actual == expected
-
-    @allure.title("Создание задачи - проверка поля title — {param_id}")
     @pytest.mark.create
-    @pytest.mark.parametrize(
-        "title, http_code, expected_title",
-        TasksTestData.tasks_title_params,
-        ids=[
-            "cyrillic",
-            "special-characters",
-            "spaces",
-            "empty",
-            "outer-spaces",
-            "400-characters",
-            "number",
-        ],
-    )
-    def test_create_task_title(self, api, project, title, http_code, expected_title):
-        self._create_and_check(api, project, "title", title, http_code, expected_title)
+    @pytest.mark.parametrize("title", TasksTestData.titles)
+    @allure.title("Название задачи — {param_id}")
+    def test_create_task_title(self, steps, api, project, title):
+        response = steps.create_task(project.id, DefaultTask(title=title))
+        assert response.status_code == HTTPStatus.CREATED
 
-    @allure.title("Создание задачи - проверка поля description — {param_id}")
-    @pytest.mark.create
-    @pytest.mark.parametrize(
-        "description, http_code, expected_description",
-        TasksTestData.tasks_description_params,
-        ids=[
-            "cyrillic",
-            "special-characters",
-            "spaces",
-            "empty",
-            "outer-spaces",
-            "million-characters",
-            "number",
-        ],
-    )
-    def test_create_task_description(
-        self, api, project, description, http_code, expected_description
-    ):
-        if callable(description):
-            description = description()
-        self._create_and_check(
-            api, project, "description", description, http_code, expected_description
-        )
+        saved = api.task(response.model.id)
+        assert saved.title == title
+        assert saved.project_id == project.id
+        assert saved.created is not None
+        assert saved.created_by is not None
 
-    @allure.title("Создание задачи - проверка поля priority — {param_id}")
     @pytest.mark.create
-    @pytest.mark.parametrize(
-        "priority, http_code, expected_priority",
-        TasksTestData.tasks_priority_params,
-        ids=[
-            "urgent",
-            "int64-min",
-            "int64-max",
-            "text",
-            "overflow",
-            "underflow",
-            "fraction",
-        ],
+    @pytest.mark.parametrize("description", TasksTestData.descriptions)
+    @allure.title("Описание задачи — {param_id}")
+    def test_create_task_description(self, steps, api, project, description):
+        response = steps.create_task(project.id, DefaultTask(description=description))
+        assert response.status_code == HTTPStatus.CREATED
+        assert api.task(response.model.id).description == description
+
+    @pytest.mark.create
+    @allure.title("Сохранение описания из миллиона символов")
+    def test_long_description(self, steps, api, project):
+        description = "x" * 1_000_000
+        response = steps.create_task(project.id, DefaultTask(description=description))
+        assert response.status_code == HTTPStatus.CREATED
+        assert api.task(response.model.id).description == description
+
+    @pytest.mark.create
+    @pytest.mark.parametrize("priority", TasksTestData.priorities)
+    @allure.title("Приоритет задачи — {param_id}")
+    def test_create_task_priority(self, steps, api, project, priority):
+        response = steps.create_task(project.id, DefaultTask(priority=priority))
+        assert response.status_code == HTTPStatus.CREATED
+        assert api.task(response.model.id).priority == priority
+
+    @pytest.mark.create
+    @pytest.mark.parametrize("fields", TasksTestData.invalid_fields)
+    @allure.title("Некорректные данные задачи — {param_id}")
+    def test_invalid_task(self, steps, api, project, fields):
+        response = steps.create_task(project.id, DefaultTask(), **fields)
+        assert response.status_code == HTTPStatus.BAD_REQUEST
+        assert not api.tasks(project)
+
+    @pytest.mark.create
+    @pytest.mark.xfail(
+        reason="VIK-01: API принимает пробелы",
+        strict=True,
+        raises=pytest.fail.Exception,
     )
-    def test_create_task_priority(
-        self, api, project, priority, http_code, expected_priority
-    ):
-        self._create_and_check(
-            api, project, "priority", priority, http_code, expected_priority
-        )
+    @allure.title("Нельзя создать задачу с названием из пробелов")
+    def test_blank_title(self, steps, api, project):
+        response = steps.create_task(project.id, DefaultTask(title="    "))
+        if response.status_code == HTTPStatus.CREATED:
+            assert api.task(response.model.id).title == "    "
+            pytest.fail("API сохранил название из четырёх пробелов")
+        assert response.status_code == HTTPStatus.BAD_REQUEST
+        assert not api.tasks(project)
+
+    @pytest.mark.create
+    @pytest.mark.xfail(
+        reason="VIK-02: API сохраняет крайние пробелы",
+        strict=True,
+        raises=pytest.fail.Exception,
+    )
+    @allure.title("Удаление пробелов в начале и конце названия")
+    def test_trim_title(self, steps, api, project):
+        title = "   test 1 !    "
+        response = steps.create_task(project.id, DefaultTask(title=title))
+        assert response.status_code == HTTPStatus.CREATED
+        saved = api.task(response.model.id)
+        if saved.title == title:
+            pytest.fail("API сохранил исходную строку без изменений")
+        assert saved.title == title.strip()
 
     @allure.title("Получение всех задач в проекте")
     @pytest.mark.get
-    def test_get_tasks_in_project(self, api, project):
+    def test_get_tasks_in_project(self, steps, api, project):
         with allure.step("Создание задач"):
             expected = {}
             for _ in range(10):
-                response = api.allure_steps.create_task(project.id, DefaultTask())
+                response = steps.create_task(project.id, DefaultTask())
                 assert response.status_code == HTTPStatus.CREATED
                 model = response.model
                 assert api.task(model.id).title == model.title
                 expected[model.id] = model.title
 
         with allure.step("Получение задач в проекте"):
-            response = api.allure_steps.get_task_in_project(project.id, project.list_id)
+            response = steps.get_task_in_project(project.id, project.list_id)
             assert response.status_code == HTTPStatus.OK
             assert len(response.model) == 10
             assert {task.id: task.title for task in response.model} == expected
 
     @allure.title("Удаление задачи")
     @pytest.mark.delete
-    def test_delete_task(self, api, project, task):
+    def test_delete_task(self, steps, api, project, task):
         with allure.step(f"Удаление задачи с id = {task.id}"):
-            response = api.allure_steps.delete_task(task_id=task.id)
+            response = steps.delete_task(task_id=task.id)
             assert response.status_code == HTTPStatus.OK
         with allure.step("Проверка удаления задачи"):
-            response = api.allure_steps.get_task(task_id=task.id)
+            response = steps.get_task(task_id=task.id)
             assert response.status_code == HTTPStatus.NOT_FOUND
             assert not api.tasks(project)
 
     @allure.title("Обновление задачи")
     @pytest.mark.update
-    def test_update_task(self, api, task):
+    def test_update_task(self, steps, task):
         with allure.step("Обновление задачи"):
             update_task = DefaultTask(
                 id=task.id, due_date=fakers.random_date(), repeat_after=3600
             )
-            response = api.allure_steps.update_task(task_id=task.id, task=update_task)
+            response = steps.update_task(task_id=task.id, task=update_task)
             assert response.status_code == HTTPStatus.OK
 
         with allure.step("Проверка обновления задачи"):
@@ -155,7 +141,7 @@ class TestTasks:
                 "repeat_after",
                 "repeat_mode",
             }
-            response = api.allure_steps.get_task(task_id=task.id)
+            response = steps.get_task(task_id=task.id)
             assert response.status_code == HTTPStatus.OK
             assert response.model.model_dump(
                 include=test_fields

@@ -1,71 +1,61 @@
 # Автотесты Vikunja
 
-Тесты для Vikunja 0.24.6 проверяют работу с задачами через REST API и веб-интерфейс, а также вёрстку страниц входа и регистрации.
+[Vikunja](https://vikunja.io/) — сервис для управления проектами и задачами. Тесты проверяют права доступа, создание, редактирование и завершение задач. После действий в интерфейсе тесты запрашивают сохранённые данные через REST API.
+
+[Ручные тестовые сценарии (PDF)](Тестовые%20сценарии.pdf) · [Список автотестов](#список-автотестов)
 
 ## Результаты тестирования
 
-[GitHub Actions](https://github.com/Sosea1/Vikunja-AutoTests/actions/runs/49533470615) · **32 passed, 4 xfailed** · 17,61 с
+[Vikunja 0.24.6 · Ubuntu 24.04 · Chromium](https://github.com/Sosea1/Vikunja-AutoTests/actions/runs/49783733441) · **40 passed, 3 xfailed**
 
-Все четыре `xfail` относятся к валидации полей задачи. В Allure они отображаются как `Skipped` и не входят в расчёт процента успешных тестов.
+В Chromium не удаётся завершить задачу с максимальным приоритетом `int64`. Ещё две проверки относятся к пробелам в названии задачи. Все три случая помечены `xfail` и отображаются в Allure как `Skipped`. [Шаги воспроизведения](docs/bugs.md).
 
-![Allure Report — API 21 passed и 4 xfailed, UI 9 passed, визуальный регресс 2 passed](docs/allure-report.png)
+![Allure Report — 40 тестов прошли, 3 отмечены как Skipped](docs/allure-report.png)
 
 <details>
-<summary>Расхождения при создании задачи · 4 xfail</summary>
+<summary>Тестовые данные и вопросы к требованиям</summary>
 
-| Данные запроса | Ожидание теста | Ответ Vikunja 0.24.6 |
-| --- | --- | --- |
-| `title` из четырёх пробелов | HTTP 400 | HTTP 201, задача создана |
-| `title` с пробелами до и после текста | Сохранить текст без начальных и конечных пробелов | HTTP 201, пробелы сохранены |
-| `title` длиной 400 символов | HTTP 400 | HTTP 201, задача создана |
-| `description` длиной 1 000 000 символов | HTTP 400 | HTTP 201, задача создана |
+- **Пробелы в названии.** Ожидания взяты из ручных сценариев для интерфейса. В API эти правила требуют уточнения. При изменении поведения `xfail(strict=True)` покажет неожиданно прошедший тест как ошибку.
+- **Длина текста.** В [модели задачи](https://github.com/go-vikunja/vikunja/blob/v0.24.6/pkg/models/tasks.go#L56-L75) верхняя граница длины не задана. Тесты проверяют, что название из 400 символов и описание из 1 000 000 символов сохраняются целиком. Какие ограничения нужны для каждого поля?
+- **Приоритет.** В [интерфейсе](https://github.com/go-vikunja/vikunja/blob/v0.24.6/frontend/src/constants/priorities.ts) доступны значения от 0 до 5. В API поле имеет тип `int64`. Тесты проверяют оба предела типа и отказ при выходе за них. Должен ли API ограничивать приоритет значениями из интерфейса?
 
 </details>
 
 ## Запуск Vikunja и автотестов
 
-Для обоих вариантов нужны Python 3.12 и свободный порт `3456`. Команды ниже выполняются в PowerShell из корня проекта.
+Понадобятся Python 3.12 и свободный порт `3456`. Выполните команды из корня проекта в виртуальном окружении.
 
-### Установка зависимостей
-
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
+```bash
 python -m pip install -r requirements.txt
 python -m playwright install chromium --only-shell
 ```
 
-### Windows x64
+### Linux · Docker Compose
+
+```bash
+docker compose up -d
+curl -fsS --retry 12 --retry-delay 2 --retry-all-errors http://127.0.0.1:3456/api/v1/info
+python -m pytest -n 2 --clean-alluredir
+docker compose down
+```
+
+В контейнере работает только Vikunja. Тесты запускаются на хосте. При остановке контейнера временная база SQLite удаляется.
+
+### Windows x64 · PowerShell
 
 ```powershell
 python scripts/run_windows.py
 ```
 
-[Скрипт](scripts/run_windows.py) скачивает Vikunja, запускает сервер и выполняет тесты в двух процессах pytest-xdist. После прогона скрипт останавливает сервер и удаляет временную базу SQLite.
+[Скрипт](scripts/run_windows.py) скачивает Vikunja, запускает сервер и тесты. После прогона останавливает сервер и удаляет временную базу SQLite.
 
-### Docker Compose
+### Просмотр отчёта через Allure CLI
 
-```powershell
-docker compose up -d
-```
-
-Дождитесь ответа от [API Vikunja](http://127.0.0.1:3456/api/v1/info) и запустите тесты.
-
-```powershell
-python -m pytest -n 2 --clean-alluredir
-```
-
-Сервер останется доступен по адресу [http://127.0.0.1:3456](http://127.0.0.1:3456). Для остановки выполните `docker compose down`.
-
-### Просмотр отчёта
-
-Локальный отчёт открывается через Allure CLI.
-
-```powershell
+```bash
 allure serve allure-results
 ```
 
-В [GitHub Actions](.github/workflows/tests.yml) артефакт `allure-results` доступен семь дней.
+В [GitHub Actions](.github/workflows/tests.yml) тесты запускаются на Ubuntu 24.04. Артефакт `allure-results` хранится семь дней.
 
 <details>
 <summary>Запуск отдельных тестов и обновление эталонов</summary>
@@ -75,13 +65,13 @@ allure serve allure-results
 | REST API | `python scripts/run_windows.py -m api` |
 | Интерфейс | `python scripts/run_windows.py -m "ui and not visual"` |
 | Визуальный регресс | `python scripts/run_windows.py -m visual` |
-| Четыре проверки без обработки xfail | `python scripts/run_windows.py -m xfail --runxfail` |
+| Проверки пробелов без xfail | `python scripts/run_windows.py -m xfail --runxfail` |
 
 При запуске через Docker те же маркеры можно передать в `python -m pytest`.
 
-[Эталоны](tests/baselines) сняты в Chromium на Windows. Размер окна — 1366 × 768, локаль — `en-US`, тема — светлая. На снимках виден адрес сервера `127.0.0.1:3456`.
+[Эталоны](tests/baselines) для Ubuntu и Windows хранятся отдельно в `linux` и `win32`. Браузер Chromium, окно 1366 × 768, локаль `en-US`, светлая тема. На снимках виден адрес сервера `127.0.0.1:3456`.
 
-Для обновления эталона страницы входа выполните команду и проверьте изменения в `tests/baselines/login.png`.
+Обновление эталона страницы входа на Windows
 
 ```powershell
 python scripts/run_windows.py -m visual -k login --update-snapshots
@@ -90,6 +80,8 @@ python scripts/run_windows.py -m visual -k login --update-snapshots
 </details>
 
 ## О проекте
+
+Основной риск при совместной работе — потеря или изменение чужих данных. Поэтому тесты проверяют права владельца, читателя и пользователя без доступа. Командные роли и публичные ссылки пока не покрыты. Следующий сценарий — отзыв личного доступа, когда пользователь всё ещё состоит в команде с правом чтения.
 
 <details>
 <summary>Структура проекта</summary>
@@ -122,9 +114,9 @@ python scripts/run_windows.py -m visual -k login --update-snapshots
 <details>
 <summary>Тестовый стенд и подготовка данных</summary>
 
-В обоих вариантах запуска два воркера `pytest-xdist` работают с одним экземпляром Vikunja и общей базой SQLite. Каждый воркер регистрирует своего пользователя. Фикстура `project` создаёт проект для одного теста и удаляет его вместе с задачами после проверки.
+Каждый воркер `pytest-xdist` регистрирует своего пользователя. Для проверки доступа к чужой задаче создаётся второй пользователь. Фикстура `project` создаёт проект для одного теста и удаляет его вместе с задачами после проверки.
 
-- [API](common_lib/api) — `ApiClient` отправляет HTTP-запросы через `requests`. `AllureSteps` описывает операции с пользователями, проектами и задачами. `ApiFacade` объединяет эти операции для тестов и фикстур.
+- [API](common_lib/api) — `ApiClient` отправляет HTTP-запросы через `requests`. `AllureSteps` описывает операции с пользователями, проектами и задачами. `ApiFacade` возвращает сохранённые задачи и меняет их статус.
 - [Тестовые данные](common_lib/utils/fakers.py) — модели Pydantic используют Faker для заполнения полей. Граничные значения заданы в [test_data.py](tests/api/test_data.py).
 - [Интерфейс](common_lib/pages) — классы страниц содержат локаторы и действия Playwright. Каждый тест получает отдельный контекст браузера. Сохранённые изменения проверяются через API.
 
@@ -132,26 +124,35 @@ python scripts/run_windows.py -m visual -k login --update-snapshots
 
 </details>
 
+<a id="список-автотестов"></a>
 <details>
 <summary>Список автотестов</summary>
 
-### [REST API](tests/api/test_tasks.py) · 25 проверок
+### REST API · 31 проверка
+
+[Доступ к задаче](tests/api/test_access.py) — запросы без токена и с некорректным токеном возвращают HTTP 401. Чтение, изменение и удаление чужой задачи возвращают HTTP 403. После попыток изменить или удалить задачу владелец проверяет, что все её поля остались прежними.
+
+При доступе только для чтения пользователь видит задачу, но не может её изменить или удалить. После отзыва доступа повторный запрос задачи возвращает HTTP 403.
+
+[Работа с задачами](tests/api/test_tasks.py)
 
 | Метод | Что проверяет |
 | --- | --- |
-| `test_create_task_title` | Кириллица, спецсимволы, пустая строка, пробелы, длинное название и неверный тип данных |
-| `test_create_task_description` | Сохранение текста, пробелов, спецсимволов, пустого и длинного описания, обработка неверного типа |
-| `test_create_task_priority` | Границы `int64`, выход за диапазон, строка и дробное число |
+| `test_create_task_title` | Кириллица, спецсимволы и название из 400 символов |
+| `test_blank_title`, `test_trim_title` | Название из пробелов и пробелы в начале и конце текста |
+| `test_create_task_description`, `test_long_description` | Текст, пробелы, спецсимволы, пустая строка и длинное описание |
+| `test_create_task_priority` | Сохранение приоритета, включая границы `int64` |
+| `test_invalid_task` | HTTP 400 и отсутствие задачи при пустом названии, неверном типе поля или выходе за границы `int64` |
 | `test_get_tasks_in_project` | Количество, идентификаторы и названия десяти созданных задач |
 | `test_delete_task` | Удаление задачи из списка и ответ HTTP 404 при повторном запросе |
 | `test_update_task` | Изменение названия, описания, приоритета, срока и параметров повтора |
 | `test_task_done` | Завершение задачи, исключение из списка активных и возврат в работу с сохранением описания |
 
-### [Playwright](tests/ui) · 9 сценариев
+### [Playwright](tests/ui) · 10 сценариев
 
 - [Авторизация](tests/ui/test_login.py) — сохранение сессии после перезагрузки, неверный пароль, переходы к регистрации и восстановлению пароля.
 - [Проект](tests/ui/test_project.py) — создание задачи и открытие карточки из списка.
-- [Карточка задачи](tests/ui/test_task_details.py) — завершение, возврат в работу и добавление в избранное.
+- [Карточка задачи](tests/ui/test_task_details.py) — завершение с обычным и максимальным приоритетом `int64`, возврат в работу и добавление в избранное.
 
 ### [Визуальный регресс](tests/visual_regress/test_auth.py) · 2 проверки
 

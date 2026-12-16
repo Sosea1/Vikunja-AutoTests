@@ -2,7 +2,7 @@ import allure
 from pydantic import TypeAdapter
 
 from common_lib.api.api_client import ApiClient
-from common_lib.api.models.api_base_model import ApiBaseModel
+from common_lib.api.models.api_base_model import ApiMessage
 from common_lib.api.models.authentication import Authentication, AuthUser
 from common_lib.api.models.project import DefaultProject, Project
 from common_lib.api.models.response import ResponseModel
@@ -37,6 +37,16 @@ class AllureSteps:
         )
         return ResponseModel.parse(response, Project)
 
+    @allure.step("Открыть доступ к проекту только для чтения")
+    def grant_read_access(self, project_id: int, username: str):
+        return self.api_client.put(
+            f"/projects/{project_id}/users", json={"user_id": username, "right": 0}
+        )
+
+    @allure.step("Отозвать доступ к проекту")
+    def revoke_access(self, project_id: int, username: str):
+        return self.api_client.delete(f"/projects/{project_id}/users/{username}")
+
     def create_task(
         self, project_id: int, task: DefaultTask, **overrides
     ) -> ResponseModel[Task]:
@@ -66,7 +76,7 @@ class AllureSteps:
     @allure.step("Удаление задачи")
     def delete_task(self, task_id: int) -> ResponseModel:
         response = self.api_client.delete(f"/tasks/{task_id}")
-        return ResponseModel.parse(response, ApiBaseModel)
+        return ResponseModel.parse(response, ApiMessage)
 
     def update_task(self, task_id: int, task: DefaultTask) -> ResponseModel[Task]:
         with allure.step("Обновление задачи"):
@@ -86,4 +96,4 @@ class AllureSteps:
     @allure.step("Удаление проекта")
     def delete_project(self, project_id: int) -> ResponseModel:
         response = self.api_client.delete(f"/projects/{project_id}")
-        return ResponseModel.parse(response, ApiBaseModel)
+        return ResponseModel.parse(response, ApiMessage)

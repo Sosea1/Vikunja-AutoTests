@@ -31,16 +31,18 @@ class TaskPage(BasePage):
 
         with self.page.expect_response(is_update, timeout=8000) as response:
             button.click()
-        assert response.value.ok, f"Task update failed: {response.value.status}"
+        return response.value
 
     @allure.step("Завершить задачу")
     def complete(self, task: Task):
-        self._save(task, self.complete_button)
+        return self._save(task, self.complete_button)
 
     @allure.step("Вернуть задачу в работу")
     def reopen(self, task: Task):
-        self._save(task, self.reopen_button)
+        response = self._save(task, self.reopen_button)
+        assert response.ok, f"Task update failed: {response.status}"
 
     @allure.step("Добавить задачу в избранное")
     def add_to_favorites(self, task: Task):
-        self._save(task, self.favorite_button)
+        response = self._save(task, self.favorite_button)
+        assert response.ok, f"Task update failed: {response.status}"
