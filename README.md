@@ -6,11 +6,11 @@
 
 ## Результаты тестирования
 
-[Vikunja 0.24.6 · Ubuntu 24.04 · Chromium](https://github.com/Sosea1/Vikunja-AutoTests/actions/runs/49783291377) · **39 passed, 3 xfailed**
+[Vikunja 0.24.6 · Ubuntu 24.04 · Chromium](https://github.com/Sosea1/Vikunja-AutoTests/actions/runs/49783733441) · **40 passed, 3 xfailed**
 
 В Chromium не удаётся завершить задачу с максимальным приоритетом `int64`. Ещё две проверки относятся к пробелам в названии задачи. Все три случая помечены `xfail` и отображаются в Allure как `Skipped`. [Шаги воспроизведения](docs/bugs.md).
 
-![Allure Report — 39 тестов прошли, 3 отмечены как Skipped](docs/allure-report.png)
+![Allure Report — 40 тестов прошли, 3 отмечены как Skipped](docs/allure-report.png)
 
 <details>
 <summary>Тестовые данные и вопросы к требованиям</summary>
@@ -81,6 +81,8 @@ python scripts/run_windows.py -m visual -k login --update-snapshots
 
 ## О проекте
 
+Основной риск при совместной работе — потеря или изменение чужих данных. Поэтому тесты проверяют права владельца, читателя и пользователя без доступа. Командные роли и публичные ссылки пока не покрыты. Следующий сценарий — отзыв личного доступа, когда пользователь всё ещё состоит в команде с правом чтения.
+
 <details>
 <summary>Структура проекта</summary>
 
@@ -126,9 +128,11 @@ python scripts/run_windows.py -m visual -k login --update-snapshots
 <details>
 <summary>Список автотестов</summary>
 
-### REST API · 30 проверок
+### REST API · 31 проверка
 
 [Доступ к задаче](tests/api/test_access.py) — запросы без токена и с некорректным токеном возвращают HTTP 401. Чтение, изменение и удаление чужой задачи возвращают HTTP 403. После попыток изменить или удалить задачу владелец проверяет, что все её поля остались прежними.
+
+При доступе только для чтения пользователь видит задачу, но не может её изменить или удалить. После отзыва доступа повторный запрос задачи возвращает HTTP 403.
 
 [Работа с задачами](tests/api/test_tasks.py)
 
