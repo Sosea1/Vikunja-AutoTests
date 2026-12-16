@@ -37,6 +37,16 @@ class AllureSteps:
         )
         return ResponseModel.parse(response, Project)
 
+    @allure.step("Открыть доступ к проекту только для чтения")
+    def grant_read_access(self, project_id: int, username: str):
+        return self.api_client.put(
+            f"/projects/{project_id}/users", json={"user_id": username, "right": 0}
+        )
+
+    @allure.step("Отозвать доступ к проекту")
+    def revoke_access(self, project_id: int, username: str):
+        return self.api_client.delete(f"/projects/{project_id}/users/{username}")
+
     def create_task(
         self, project_id: int, task: DefaultTask, **overrides
     ) -> ResponseModel[Task]:
