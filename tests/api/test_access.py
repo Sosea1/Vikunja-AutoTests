@@ -46,3 +46,22 @@ def test_private_task(api, task, other_user):
     assert api.task(task.id).id == task.id
     response = other_user.get_task(task.id)
     assert response.status_code == HTTPStatus.FORBIDDEN
+
+
+@allure.title("Пользователь без доступа к проекту не может изменить задачу")
+def test_update_private_task(api, task, other_user):
+    original = api.task(task.id)
+    edited = original.model_copy(update={"title": "Изменённое название"})
+
+    response = other_user.update_task(task.id, edited)
+    assert response.status_code == HTTPStatus.FORBIDDEN
+    assert api.task(task.id) == original
+
+
+@allure.title("Пользователь без доступа к проекту не может удалить задачу")
+def test_delete_private_task(api, task, other_user):
+    original = api.task(task.id)
+
+    response = other_user.delete_task(task.id)
+    assert response.status_code == HTTPStatus.FORBIDDEN
+    assert api.task(task.id) == original
